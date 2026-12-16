@@ -119,6 +119,10 @@ jobs:
     needs: [build, ensemble, airmetcast]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # makes the Pages build commit
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -148,11 +152,13 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
-      # Not actions/deploy-pages: it gives Pages the commit SHA as the build version, and scheduled runs
-      # redeploy the same commit. Since Dec 15 2026 Pages has been marking such repeat deploys as succeeded
-      # while it keeps serving the earlier copy. Adding the run ID and attempt makes each version unique.
-      # Deploying by artifact ID also skips the name lookup that sometimes failed with "No artifacts named
-      # github-pages were found".
+      # Not actions/deploy-pages: it gives Pages the run's commit as the build version, and scheduled runs
+      # deploy the same commit again. Since Dec 15 2026 Pages marks such repeat deploys as succeeded while
+      # it keeps serving the earlier copy, and it refuses (404) a build version that isn't a real commit.
+      # So each run first makes its own commit (same files as the run's commit, one parent: that commit)
+      # and points the branch pages-builds at it. Nothing builds from that branch, and push events from
+      # the workflow token start no workflows. Deploying by artifact ID also skips the name lookup that
+      # sometimes failed with "No artifacts named github-pages were found".
       - id: deployment
         name: Deploy to GitHub Pages
         uses: actions/github-script@v9
@@ -160,7 +166,22 @@ jobs:
           ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
         with:
           script: |
-            const version = `${context.sha}-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`;
+            const { data: head } = await github.rest.git.getCommit({ ...context.repo, commit_sha: context.sha });
+            const { data: build } = await github.rest.git.createCommit({
+              ...context.repo,
+              message: `Pages build of ${context.sha} (run ${context.runId}, attempt ${process.env.GITHUB_RUN_ATTEMPT})`,
+              tree: head.tree.sha,
+              parents: [context.sha],
+            });
+            const ref = 'heads/pages-builds';
+            try {
+              await github.rest.git.updateRef({ ...context.repo, ref, sha: build.sha, force: true });
+            } catch (error) {
+              if (error.status !== 422 && error.status !== 404) throw error;
+              await github.rest.git.createRef({ ...context.repo, ref: `refs/${ref}`, sha: build.sha });
+            }
+            const version = build.sha;
+            core.info(`Deploying under build commit ${version}`);
             const { data: deployment } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
               ...context.repo,
               artifact_id: Number(process.env.ARTIFACT_ID),
