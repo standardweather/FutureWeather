@@ -31,8 +31,8 @@ jobs:
       matrix:
         model: [gfs, ecmwf, nbm, hrrr]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -48,21 +48,21 @@ jobs:
           FW_BUDGET_MIN: "20"
       # Keep each good run, so a model with nothing new this time shows its last run instead of vanishing.
       - if: hashFiles(format('site/models/{0}.json', matrix.model)) != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           key: fw-${{ matrix.model }}-${{ github.run_id }}
           path: |
             site/img/${{ matrix.model }}
             site/models/${{ matrix.model }}.json
       - if: hashFiles(format('site/models/{0}.json', matrix.model)) == ''
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           key: fw-${{ matrix.model }}-${{ github.run_id }}
           restore-keys: fw-${{ matrix.model }}-
           path: |
             site/img/${{ matrix.model }}
             site/models/${{ matrix.model }}.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: model-${{ matrix.model }}
           path: |
@@ -79,14 +79,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
       - run: python make_ensemble.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ensemble
           path: site/ens
@@ -102,14 +102,14 @@ jobs:
       matrix:
         model: [gfs, hrrr]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
       - run: python make_airmetcast.py ${{ matrix.model }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: airmetcast-${{ matrix.model }}
           path: site/airmetcast/data
@@ -121,40 +121,76 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: model-*
           path: site
           merge-multiple: true
       # A failed ensemble job leaves the Confidence view saying it isn't published yet; the maps still deploy.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: ensemble
           path: site/ens
       # A failed AIRMETcast job leaves that page saying nothing has been made yet.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: airmetcast-*
           path: site/airmetcast/data
           merge-multiple: true
       - run: python3 merge_runs.py
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
-      # deploy-pages sometimes can't see the github-pages artifact the moment it's uploaded ("No artifacts
-      # named github-pages were found") and the whole cycle's maps go unpublished. It fails before creating
-      # a deployment, so wait and try once more.
+      # Not actions/deploy-pages: it gives Pages the commit SHA as the build version, and scheduled runs
+      # redeploy the same commit. Since Dec 15 2026 Pages has been marking such repeat deploys as succeeded
+      # while it keeps serving the earlier copy. Adding the run ID and attempt makes each version unique.
+      # Deploying by artifact ID also skips the name lookup that sometimes failed with "No artifacts named
+      # github-pages were found".
       - id: deployment
-        uses: actions/deploy-pages@v4
-        continue-on-error: true
-      - if: steps.deployment.outcome == 'failure'
-        run: sleep 30
-      - id: deployment_retry
-        if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        name: Deploy to GitHub Pages
+        uses: actions/github-script@v9
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        with:
+          script: |
+            const version = `${context.sha}-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`;
+            const { data: deployment } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              ...context.repo,
+              artifact_id: Number(process.env.ARTIFACT_ID),
+              pages_build_version: version,
+              oidc_token: await core.getIDToken(),
+            });
+            const id = deployment.id ?? version;
+            core.info(`Created deployment ${version}, ID: ${id}`);
+            const failed = ['deployment_failed', 'deployment_perms_error', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'];
+            const deadline = Date.now() + 6 * 60 * 1000;
+            while (Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+              const { data } = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{deployment_id}', {
+                ...context.repo,
+                deployment_id: id,
+              });
+              core.info(`Status: ${data.status}`);
+              if (data.status === 'succeed') {
+                const pageUrl = deployment.page_url
+                  ?? (await github.request('GET /repos/{owner}/{repo}/pages', context.repo)).data.html_url;
+                core.setOutput('page_url', pageUrl);
+                return;
+              }
+              if (failed.includes(data.status)) {
+                core.setFailed(`Pages deployment ${data.status}`);
+                return;
+              }
+            }
+            await github.request('POST /repos/{owner}/{repo}/pages/deployments/{deployment_id}/cancel', {
+              ...context.repo,
+              deployment_id: id,
+            });
+            core.setFailed('Pages deployment timed out');
