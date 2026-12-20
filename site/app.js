@@ -309,7 +309,7 @@
         ${b.flags ? `<path d="${b.flags}" fill="#fff" stroke="#0b1022" stroke-width="1"/>` : ""}
       </g>
       ${calm ? `<circle r="9.5" fill="none" stroke="#fff" stroke-width="1.4"/>` : ""}${skyCircle(sky)}
-      <g font-family="IBM Plex Mono, monospace" font-weight="600" paint-order="stroke" stroke="#0b1022" stroke-width="3" stroke-linejoin="round">
+      <g font-family="Red Hat Mono, monospace" font-weight="600" paint-order="stroke" stroke="#0b1022" stroke-width="3" stroke-linejoin="round">
         ${text(-10, -5, "end", "#ff6b5a", t)}${text(-10, 16, "end", "#3fcf9a", d)}
         ${text(10, -5, "start", "#c9a2ff", pad(p % 1000, 3))}${text(10, 6.5, "start", "#e8ebf5", esc(st[0]), 10.5)}
         ${gust >= 15 ? text(10, 18.5, "start", "#ff9f43", `G${gust}`) : ""}
@@ -509,7 +509,7 @@
     const val = (s, t) => (s.has(t) ? s.get(t) : null);
     const W = 336, L0 = 28, R0 = 8, PH = 70, GAP = 16, TOP = 6;
     const x = (t) => L0 + ((t - now) / (end - now)) * (W - L0 - R0);
-    const mono = 'font-family="IBM Plex Mono, monospace" font-size="9" fill="rgba(255,255,255,.42)"';
+    const mono = 'font-family="Red Hat Mono, monospace" font-size="9" fill="rgba(255,255,255,.42)"';
     let svg = "";
     const panel = (i, lo, hi, step, unit) => {
       const top = TOP + i * (PH + GAP), y = (v) => top + (1 - (v - lo) / (hi - lo)) * PH;
@@ -537,7 +537,7 @@
     [0, 50, 100].forEach((v) => { svg += `<line x1="${L0}" x2="${W - R0}" y1="${y3(v)}" y2="${y3(v)}" stroke="rgba(255,255,255,.07)"/><text x="${L0 - 4}" y="${y3(v) + 3}" text-anchor="end" ${mono}>${v}%</text>`; });
     svg += line(g.sky, y3, "rgba(200,210,240,.35)", 1);
     const bw = (W - L0 - R0) / hours.length;
-    hours.forEach((t) => { const p = val(g.pop, t); if (p) svg += `<rect x="${x(t).toFixed(1)}" y="${y3(p).toFixed(1)}" width="${bw.toFixed(2)}" height="${(top3 + PH - y3(p)).toFixed(1)}" fill="rgba(74,209,255,.4)"/>`; });
+    hours.forEach((t) => { const p = val(g.pop, t); if (p) svg += `<rect x="${x(t).toFixed(1)}" y="${y3(p).toFixed(1)}" width="${bw.toFixed(2)}" height="${(top3 + PH - y3(p)).toFixed(1)}" fill="rgba(79,193,198,.4)"/>`; });
     let total = 0;
     // Day ticks and daily rain totals.
     const day0 = new Date(now); day0.setHours(24, 0, 0, 0);
@@ -549,7 +549,7 @@
       const mid = x(Math.max(t, now) + (Math.min(t + 86400e3, end) - Math.max(t, now)) / 2);
       if (Math.min(t + 86400e3, end) - Math.max(t, now) >= 8 * 3600e3) {
         svg += `<text x="${mid.toFixed(1)}" y="${top3 + PH + 11}" text-anchor="middle" ${mono}>${new Date(Math.max(t, now) + 3600e3).toLocaleDateString("en-US", { weekday: "short" })}</text>`;
-        if (sum >= 0.01) svg += `<text x="${mid.toFixed(1)}" y="${top3 + 9}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#4ad1ff">${sum.toFixed(2)}"</text>`;
+        if (sum >= 0.01) svg += `<text x="${mid.toFixed(1)}" y="${top3 + 9}" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="8.5" fill="#4ad1ff">${sum.toFixed(2)}"</text>`;
       }
     }
     const H = top3 + PH + 16;
@@ -568,13 +568,13 @@
     const x = (i) => L0 + (i / (h.length - 1)) * (W - L0 - R0);
     const y = (v) => T0 + (1 - (v - lo) / (hi - lo)) * (H - T0 - B0);
     const yp = (v) => T0 + (1 - v / 100) * (H - T0 - B0);
-    const mono = 'font-family="IBM Plex Mono, monospace" font-size="9.5" fill="rgba(255,255,255,.42)"';
+    const mono = 'font-family="Red Hat Mono, monospace" font-size="9.5" fill="rgba(255,255,255,.42)"';
     let svg = "";
     for (let v = lo; v <= hi; v += (hi - lo) > 30 ? 10 : 5) svg += `<line x1="${L0}" x2="${W - R0}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.07)"/><text x="${L0 - 5}" y="${y(v) + 3}" text-anchor="end" ${mono}>${v}°</text>`;
     [0, 50, 100].forEach((v) => { svg += `<text x="${W - R0 + 4}" y="${yp(v) + 3}" ${mono} fill="#4ad1ff">${v}%</text>`; });
     h.forEach((p, i) => {
       const pop = p.probabilityOfPrecipitation?.value || 0;
-      if (pop) svg += `<rect x="${(x(i) - 2.4).toFixed(1)}" y="${yp(pop).toFixed(1)}" width="4.8" height="${(H - B0 - yp(pop)).toFixed(1)}" fill="rgba(74,209,255,.35)"/>`;
+      if (pop) svg += `<rect x="${(x(i) - 2.4).toFixed(1)}" y="${yp(pop).toFixed(1)}" width="4.8" height="${(H - B0 - yp(pop)).toFixed(1)}" fill="rgba(79,193,198,.35)"/>`;
       const d = new Date(p.startTime);
       if (d.getHours() % 12 === 0) svg += `<text x="${x(i).toFixed(1)}" y="${H - 4}" text-anchor="middle" ${mono}>${d.toLocaleTimeString("en-US", { hour: "numeric" }).replace(":00", "")}</text>`;
     });
@@ -843,7 +843,7 @@
     const W = 336, L0 = 28, R0 = 8, T0 = 6, B0 = 16;
     const x = (t) => L0 + ((t - t0) / (t1 - t0)) * (W - L0 - R0);
     const y = (v) => T0 + (1 - (v - lo) / (hi - lo)) * (H - T0 - B0);
-    const mono = 'font-family="IBM Plex Mono, monospace" font-size="9" fill="rgba(255,255,255,.42)"';
+    const mono = 'font-family="Red Hat Mono, monospace" font-size="9" fill="rgba(255,255,255,.42)"';
     let svg = "";
     const step = (hi - lo) > 40 ? 20 : (hi - lo) > 4 ? 10 : (hi - lo) > 2 ? 1 : 0.5;
     for (let v = lo; v <= hi + 1e-9; v += step) svg += `<line x1="${L0}" x2="${W - R0}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.07)"/><text x="${L0 - 4}" y="${y(v) + 3}" text-anchor="end" ${mono}>${+v.toFixed(1)}${unit}</text>`;
@@ -882,12 +882,12 @@
     const fr = plumeFrame(e, tz, 0, hi, '"', 120);
     let svg = fr.svg;
     const xs = fr.hrs.map((h) => fr.x(fr.init + h * 3600e3));
-    totals.forEach((r) => { svg += `<path d="${pathOf(r.map((v, s) => [xs[s], fr.y(v)]))}" fill="none" stroke="rgba(74,209,255,.32)" stroke-width=".8"/>`; });
+    totals.forEach((r) => { svg += `<path d="${pathOf(r.map((v, s) => [xs[s], fr.y(v)]))}" fill="none" stroke="rgba(79,193,198,.32)" stroke-width=".8"/>`; });
     const med = fr.hrs.map((_, s) => pct(totals.map((r) => r[s]), 0.5));
     svg += `<path d="${pathOf(med.map((v, s) => [xs[s], fr.y(v)]))}" fill="none" stroke="#4ad1ff" stroke-width="2"/>`;
     const end = totals.map((r) => r[r.length - 1]);
     return `<svg class="chart" viewBox="0 0 ${fr.W} ${fr.H}" role="img" aria-label="Accumulated rain from each ensemble member">${svg}</svg>
-      <p class="chart-key"><span style="color:rgba(74,209,255,.6)">━</span> each member <span style="color:#4ad1ff">━</span> median · 7-day total ${pct(end, 0.5).toFixed(2)}" median, ${pct(end, 0.1).toFixed(2)}–${pct(end, 0.9).toFixed(2)}" for the middle 80%</p>`;
+      <p class="chart-key"><span style="color:rgba(79,193,198,.6)">━</span> each member <span style="color:#4ad1ff">━</span> median · 7-day total ${pct(end, 0.5).toFixed(2)}" median, ${pct(end, 0.1).toFixed(2)}–${pct(end, 0.9).toFixed(2)}" for the middle 80%</p>`;
   }
 
   // —— Load ————————————————————————————————————————————————————————
