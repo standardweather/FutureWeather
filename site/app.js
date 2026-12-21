@@ -9,14 +9,14 @@
  *   WPC, SPC, CPC 7-day rainfall, excessive rainfall, day 1–8 severe and 6–14 day outlooks (NOAA map services, drawn live)
  *   Census TIGERweb / Geocoder, USGS GNIS   place search
  *
- * The work-window engine, the GEFS tile reader and place search are shared with FarmWeather, in /js/workwindows.js
+ * The work-window engine, the GEFS tile reader and place search live in the main site's /js/workwindows.js
  * and /js/geocode.js on the main site.
  */
 (() => {
   "use strict";
 
   const NWS = "https://api.weather.gov";
-  const WW = window.WorkWindows, lim = WW.lim;   // shared with FarmWeather: /js/workwindows.js, /js/geocode.js
+  const WW = window.WorkWindows, lim = WW.lim;   // from the main site: /js/workwindows.js, /js/geocode.js
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = (n, w = 2) => String(n).padStart(w, "0");
